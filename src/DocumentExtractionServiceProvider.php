@@ -7,6 +7,7 @@ use Illuminate\Contracts\Foundation\Application;
 use InvalidArgumentException;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
+use TamirRental\DocumentExtraction\Console\Commands\BackfillExtractionsCommand;
 use TamirRental\DocumentExtraction\Console\Commands\InstallCommand;
 use TamirRental\DocumentExtraction\Contracts\DocumentExtractionProvider;
 use TamirRental\DocumentExtraction\Events\DocumentExtractionRequested;
@@ -21,9 +22,16 @@ class DocumentExtractionServiceProvider extends PackageServiceProvider
         $package
             ->name('document-extraction')
             ->hasConfigFile('document-extraction')
-            ->hasMigration('create_document_extractions_table')
+            ->hasMigrations([
+                'create_document_extractions_table',
+                'add_retry_tracking_to_document_extractions_table',
+            ])
             ->hasTranslations()
-            ->hasCommand(InstallCommand::class);
+            ->hasViews()
+            ->hasCommands([
+                InstallCommand::class,
+                BackfillExtractionsCommand::class,
+            ]);
     }
 
     public function packageRegistered(): void

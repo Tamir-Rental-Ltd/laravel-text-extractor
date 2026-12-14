@@ -23,6 +23,8 @@ class DocumentExtraction extends Model
         'external_task_id',
         'provider',
         'file_path',
+        'retry_attempts',
+        'stuck_alerted_at',
     ];
 
     /**
@@ -34,6 +36,8 @@ class DocumentExtraction extends Model
             'extracted_data' => 'object',
             'metadata' => 'array',
             'status' => DocumentExtractionStatusEnum::class,
+            'retry_attempts' => 'integer',
+            'stuck_alerted_at' => 'datetime',
         ];
     }
 
