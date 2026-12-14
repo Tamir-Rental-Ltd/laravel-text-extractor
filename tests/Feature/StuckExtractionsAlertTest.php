@@ -61,3 +61,8 @@ it('renders each extraction with its automatic retry count', function () {
         ->assertSeeInOrderInHtml(['Retries', '563', 'failed', '2', 'receipt.jpg'])
         ->assertSeeInHtml('listed again every 7 days');
 });
+
+it('states the configured reminder interval', function () {
+    (new StuckExtractionsAlert(collect(), reminderIntervalDays: 3))
+        ->assertSeeInHtml('listed again every 3 days');
+});

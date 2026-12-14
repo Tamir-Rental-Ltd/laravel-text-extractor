@@ -17,8 +17,9 @@ class StuckExtractionsAlert extends Mailable
     /**
      * @param  Collection<int, mixed>  $extractions  A bounded sample of the stuck extractions, at most $total of them.
      * @param  int|null  $total  The full number of stuck extractions, when more exist than are listed.
+     * @param  int  $reminderIntervalDays  How often a still-stuck extraction is listed again.
      */
-    public function __construct(public Collection $extractions, public ?int $total = null)
+    public function __construct(public Collection $extractions, public ?int $total = null, public int $reminderIntervalDays = 7)
     {
         $this->total ??= $this->extractions->count();
     }

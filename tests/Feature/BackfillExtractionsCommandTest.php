@@ -274,6 +274,41 @@ describe('retry limit and alert reminders', function () {
     });
 });
 
+describe('retry config', function () {
+    it('alerts after the configured number of retries', function () {
+        config(['document-extraction.retry.max_attempts' => 1]);
+        $extraction = DocumentExtraction::factory()->failed()->create([
+            'retry_attempts' => 1,
+            'updated_at' => now()->subHours(30),
+        ]);
+
+        $this->artisan('document-extraction:backfill')
+            ->expectsOutputToContain('Summary: 0 resubmitted, 0 error(s), 1 flagged via email.')
+            ->assertSuccessful();
+
+        expect($extraction->fresh()->stuck_alerted_at)->not->toBeNull();
+    });
+
+    it('waits the configured idle hours before resubmitting', function () {
+        config(['document-extraction.retry.retry_after_hours' => 48]);
+        DocumentExtraction::factory()->failed()->create(['updated_at' => now()->subHours(30)]);
+
+        $this->artisan('document-extraction:backfill')
+            ->expectsOutputToContain('No pending or failed extractions found')
+            ->assertSuccessful();
+    });
+
+    it('reminds at the configured interval and states it in the email', function () {
+        config(['document-extraction.retry.reminder_interval_days' => 3]);
+        $extraction = exhaustedExtraction(['stuck_alerted_at' => now()->subDays(3)]);
+
+        $this->artisan('document-extraction:backfill')->assertSuccessful();
+
+        Mail::assertQueued(StuckExtractionsAlert::class, fn (StuckExtractionsAlert $mail): bool => $mail->reminderIntervalDays === 3
+            && $mail->extractions->first()->is($extraction));
+    });
+});
+
 describe('manual --stuck mode', function () {
     it('resubmits alerted extractions younger than 48 hours and clears their retry state', function () {
         $extraction = exhaustedExtraction(['stuck_alerted_at' => now()->subDay()]);

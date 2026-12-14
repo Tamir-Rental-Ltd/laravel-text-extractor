@@ -1,4 +1,4 @@
-<p>The following document extractions are still unfinished after every automatic retry (or hit the Koncile usage limit) and need manual investigation. Each one is listed again every 7 days until it is handled:</p>
+<p>The following document extractions are still unfinished after every automatic retry (or hit the Koncile usage limit) and need manual investigation. Each one is listed again every {{ $reminderIntervalDays }} days until it is handled:</p>
 
 <table border="1" cellpadding="8" cellspacing="0" style="border-collapse: collapse; width: 100%;">
     <thead>

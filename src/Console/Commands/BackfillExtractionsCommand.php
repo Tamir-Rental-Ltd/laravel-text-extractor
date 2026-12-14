@@ -27,22 +27,6 @@ class BackfillExtractionsCommand extends Command
      */
     private const int MAX_STUCK_LIMIT = 1000;
 
-    /**
-     * Automatic resubmissions before an extraction is reported as stuck.
-     */
-    private const int MAX_RETRY_ATTEMPTS = 2;
-
-    /**
-     * Idle time before the nightly run touches an extraction. Just under a day,
-     * so a row resubmitted last night is retried again tonight.
-     */
-    private const int RETRY_AFTER_HOURS = 23;
-
-    /**
-     * How often an extraction that is still stuck is repeated in the alert.
-     */
-    private const int REMINDER_INTERVAL_DAYS = 7;
-
     protected $signature = 'document-extraction:backfill
                             {--dry-run : Preview actions without making changes}
                             {--stuck : Manually resubmit extractions stuck for over 48h or already alerted (requires --limit)}
@@ -69,7 +53,7 @@ class BackfillExtractionsCommand extends Command
         }
 
         if ($resubmitCount > 0) {
-            $this->info("Found {$resubmitCount} extraction(s) to resubmit (at most ".self::MAX_RETRY_ATTEMPTS.' automatic retries each):');
+            $this->info("Found {$resubmitCount} extraction(s) to resubmit (at most ".$this->maxRetryAttempts().' automatic retries each):');
             $this->displayTable($resubmitQuery->clone()->limit(self::CHUNK_SIZE)->get(), $resubmitCount);
         }
 
@@ -232,6 +216,7 @@ class BackfillExtractionsCommand extends Command
             ->queue(new StuckExtractionsAlert(
                 $stuckQuery->clone()->limit(self::CHUNK_SIZE)->get(),
                 $stuckCount,
+                $this->reminderIntervalDays(),
             ));
 
         $stuckQuery->clone()->reorder()->toBase()->update(['stuck_alerted_at' => now()]);
@@ -255,6 +240,31 @@ class BackfillExtractionsCommand extends Command
     }
 
     /**
+     * Automatic resubmissions before an extraction is reported as stuck.
+     */
+    private function maxRetryAttempts(): int
+    {
+        return (int) config('document-extraction.retry.max_attempts', 2);
+    }
+
+    /**
+     * Idle time before the nightly run touches an extraction. Just under a day by default,
+     * so a row resubmitted last night is retried again tonight.
+     */
+    private function retryAfterHours(): int
+    {
+        return (int) config('document-extraction.retry.retry_after_hours', 23);
+    }
+
+    /**
+     * How often an extraction that is still stuck is repeated in the alert.
+     */
+    private function reminderIntervalDays(): int
+    {
+        return (int) config('document-extraction.retry.reminder_interval_days', 7);
+    }
+
+    /**
      * Unfinished extractions left alone since the previous nightly run.
      */
     private function idleQuery(): Builder
@@ -263,7 +273,7 @@ class BackfillExtractionsCommand extends Command
             ->where(function (Builder $query): void {
                 $query->pending()->orWhere->failed();
             })
-            ->where('updated_at', '<', now()->subHours(self::RETRY_AFTER_HOURS))
+            ->where('updated_at', '<', now()->subHours($this->retryAfterHours()))
             ->orderBy('id');
     }
 
@@ -273,7 +283,7 @@ class BackfillExtractionsCommand extends Command
     private function resubmitQuery(): Builder
     {
         return $this->idleQuery()
-            ->where('retry_attempts', '<', self::MAX_RETRY_ATTEMPTS)
+            ->where('retry_attempts', '<', $this->maxRetryAttempts())
             ->where(function (Builder $query): void {
                 $query->whereNull('error_message')
                     ->orWhere('error_message', '!=', KoncileAiIntegration::USAGE_LIMIT_ERROR_MESSAGE);
@@ -287,12 +297,12 @@ class BackfillExtractionsCommand extends Command
     {
         return $this->idleQuery()
             ->where(function (Builder $query): void {
-                $query->where('retry_attempts', '>=', self::MAX_RETRY_ATTEMPTS)
+                $query->where('retry_attempts', '>=', $this->maxRetryAttempts())
                     ->orWhere('error_message', KoncileAiIntegration::USAGE_LIMIT_ERROR_MESSAGE);
             })
             ->where(function (Builder $query): void {
                 $query->whereNull('stuck_alerted_at')
-                    ->orWhere('stuck_alerted_at', '<=', now()->subDays(self::REMINDER_INTERVAL_DAYS));
+                    ->orWhere('stuck_alerted_at', '<=', now()->subDays($this->reminderIntervalDays()));
             });
     }
 

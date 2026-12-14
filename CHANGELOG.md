@@ -11,8 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - This changelog.
-- `document-extraction:backfill` command (TR-1221). Run it nightly: it resubmits pending or failed extractions idle for 23 hours or more, at most twice each (`retry_attempts`). Usage-limit (HTTP 402) failures are not retried. Extractions that are still unfinished go into a `StuckExtractionsAlert` email once, then again every 7 days (`stuck_alerted_at`). `--stuck --limit=N` resubmits up to N extractions stuck for over 48 hours or already alerted, and resets their retry count.
+- `document-extraction:backfill` command (TR-1221). Run it nightly: it resubmits pending or failed extractions idle for 23 hours or more, at most twice each (`retry_attempts`; both configurable). Usage-limit (HTTP 402) failures are not retried. Extractions that are still unfinished go into a `StuckExtractionsAlert` email once, then again every 7 days by default (`stuck_alerted_at`). `--stuck --limit=N` resubmits up to N extractions stuck for over 48 hours or already alerted, and resets their retry count.
 - `add_retry_tracking_to_document_extractions_table` migration, adding `retry_attempts` and `stuck_alerted_at`. Publish it with `php artisan vendor:publish --tag=document-extraction-migrations`.
+- `retry` config: `max_attempts` (`EXTRACTION_RETRY_MAX_ATTEMPTS`, default 2), `retry_after_hours` (`EXTRACTION_RETRY_AFTER_HOURS`, default 23) and `reminder_interval_days` (`EXTRACTION_RETRY_REMINDER_INTERVAL_DAYS`, default 7).
 - `providers.koncile_ai.alert_recipients` config (`KONCILE_ALERT_RECIPIENTS`): comma-separated addresses for the stuck-extractions alert. No email is sent when it is empty.
 
 ### Upgrading
