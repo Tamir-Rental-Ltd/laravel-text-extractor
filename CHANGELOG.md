@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `add_retry_tracking_to_document_extractions_table` migration, adding `retry_attempts` and `stuck_alerted_at`. Publish it with `php artisan vendor:publish --tag=document-extraction-migrations`.
 - `providers.koncile_ai.alert_recipients` config (`KONCILE_ALERT_RECIPIENTS`): comma-separated addresses for the stuck-extractions alert. No email is sent when it is empty.
 
+### Upgrading
+- Apps with a published `config/document-extraction.php` must add `'alert_recipients' => env('KONCILE_ALERT_RECIPIENTS'),` under `providers.koncile_ai`. Laravel does not merge nested package config into a published file, so without the key no alert is sent.
+- Publish and run the new migration before scheduling `document-extraction:backfill`.
+
 ### Changed
 - Development dependencies moved to Pest 5 (`pestphp/pest`, `pestphp/pest-plugin-laravel`, `pestphp/pest-plugin-type-coverage`).
 - `composer.json` homepage and README badges now point to the `Tamir-Rental-Ltd` GitHub organization.

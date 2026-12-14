@@ -212,6 +212,8 @@ Schedule the backfill command once a night:
 Schedule::command('document-extraction:backfill')->dailyAt('00:00')->onOneServer()->withoutOverlapping();
 ```
 
+If your app published `config/document-extraction.php` before 1.1.0, add the `alert_recipients` key shown above to it; the package's default is not merged into a published `providers` array.
+
 Each run resubmits pending or failed extractions that have been idle for 23 hours or more, at most twice per extraction (counted in `retry_attempts`). Usage-limit (HTTP 402) failures are never retried automatically. Extractions still unfinished after both retries are emailed once to `KONCILE_ALERT_RECIPIENTS`, then listed again every 7 days (`stuck_alerted_at`) until they complete or are resubmitted.
 
 To resubmit by hand, which also resets the retry count:
