@@ -171,6 +171,8 @@ class BackfillExtractionsCommand extends Command
 
     /**
      * Record the attempt before calling the provider, so an extraction that throws still uses up its retries.
+     * The write only applies while the row keeps the status it was loaded with, so an extraction a webhook
+     * completed in the meantime is skipped instead of being reset and submitted again.
      *
      * @param  array{retry_attempts: int, stuck_alerted_at?: null}  $retryState
      */
@@ -185,8 +187,17 @@ class BackfillExtractionsCommand extends Command
                 ];
             }
 
-            $extraction->update($retryState);
-            $service->processExtraction($extraction);
+            $extraction->fill($retryState);
+            $claim = DocumentExtraction::query()
+                ->whereKey($extraction->getKey())
+                ->where('status', $extraction->getOriginal('status'));
+            $claimed = $extraction->isDirty() ? $claim->update($extraction->getDirty()) > 0 : $claim->exists();
+
+            if (! $claimed) {
+                return;
+            }
+
+            $service->processExtraction($extraction->refresh());
             $submitted++;
         } catch (\Throwable $e) {
             $errors++;

@@ -146,6 +146,29 @@ it('resets failed extractions to pending before resubmission', function () {
         ->and($fresh->external_task_id)->toBeNull();
 });
 
+it('skips an extraction that completed after its chunk was loaded', function () {
+    [$first, $second] = DocumentExtraction::factory()->count(2)->failed()->sequence(
+        ['external_task_id' => 'task-1'],
+        ['external_task_id' => 'task-2'],
+    )->create(['updated_at' => now()->subHours(30)]);
+
+    $mock = Mockery::mock(DocumentExtractionService::class);
+    $mock->shouldReceive('processExtraction')->once()->andReturnUsing(function () use ($second): void {
+        $second->update(['status' => DocumentExtractionStatusEnum::Completed, 'error_message' => null]);
+    });
+    $this->app->instance(DocumentExtractionService::class, $mock);
+
+    $this->artisan('document-extraction:backfill')
+        ->expectsOutputToContain('Summary: 1 resubmitted, 0 error(s), 0 flagged via email.')
+        ->assertSuccessful();
+
+    $fresh = $second->fresh();
+    expect($first->fresh()->retry_attempts)->toBe(1)
+        ->and($fresh->status)->toBe(DocumentExtractionStatusEnum::Completed)
+        ->and($fresh->external_task_id)->toBe('task-2')
+        ->and($fresh->retry_attempts)->toBe(0);
+});
+
 it('ignores extractions newer than 24 hours', function () {
     DocumentExtraction::factory()->pending()->create([
         'updated_at' => now()->subHours(12),
