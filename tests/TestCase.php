@@ -31,11 +31,19 @@ class TestCase extends Orchestra
 
     protected function defineDatabaseMigrations(): void
     {
-        $migration = include __DIR__.'/../database/migrations/create_document_extractions_table.php.stub';
-        $migration->up();
+        $migrations = [
+            include __DIR__.'/../database/migrations/create_document_extractions_table.php.stub',
+            include __DIR__.'/../database/migrations/add_retry_tracking_to_document_extractions_table.php.stub',
+        ];
 
-        $this->beforeApplicationDestroyed(function () use ($migration): void {
-            $migration->down();
+        foreach ($migrations as $migration) {
+            $migration->up();
+        }
+
+        $this->beforeApplicationDestroyed(function () use ($migrations): void {
+            foreach (array_reverse($migrations) as $migration) {
+                $migration->down();
+            }
         });
     }
 }

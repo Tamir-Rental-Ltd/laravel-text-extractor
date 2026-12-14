@@ -57,6 +57,8 @@ return [
             'url' => env('KONCILE_AI_API_URL', 'https://api.koncile.ai'),
             'key' => env('KONCILE_AI_API_KEY'),
             'webhook_secret' => env('KONCILE_AI_WEBHOOK_SECRET'),
+            // Comma-separated addresses that get the stuck-extractions alert from document-extraction:backfill.
+            'alert_recipients' => env('KONCILE_ALERT_RECIPIENTS'),
         ],
     ],
 ];
@@ -82,6 +84,7 @@ Add these to your `.env` file:
 KONCILE_AI_API_KEY=your-api-key
 KONCILE_AI_WEBHOOK_SECRET=your-webhook-secret
 EXTRACTION_REQUESTS_PER_SECOND=1
+KONCILE_ALERT_RECIPIENTS=ops@example.com,dev@example.com
 ```
 
 ## Usage
@@ -199,6 +202,24 @@ DocumentExtraction::forType('car_license')->completed()->latest()->first();
 | Sent to provider | `pending` | `task-abc-123` | `{}` |
 | Provider succeeds | `completed` | `task-abc-123` | `{...provider data}` |
 | Provider fails | `failed` | `task-abc-123` | `{}` |
+
+### Retrying Stuck Extractions
+
+Schedule the backfill command once a night:
+
+```php
+// routes/console.php
+Schedule::command('document-extraction:backfill')->dailyAt('00:00')->onOneServer()->withoutOverlapping();
+```
+
+Each run resubmits pending or failed extractions that have been idle for 23 hours or more, at most twice per extraction (counted in `retry_attempts`). Usage-limit (HTTP 402) failures are never retried automatically. Extractions still unfinished after both retries are emailed once to `KONCILE_ALERT_RECIPIENTS`, then listed again every 7 days (`stuck_alerted_at`) until they complete or are resubmitted.
+
+To resubmit by hand, which also resets the retry count:
+
+```bash
+php artisan document-extraction:backfill --stuck --limit=10            # stuck over 48h, or already alerted
+php artisan document-extraction:backfill --stuck --limit=10 --dry-run  # preview only
+```
 
 ## Handling Webhooks
 

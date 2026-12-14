@@ -9,6 +9,7 @@
  *             url: ?string,
  *             key: ?string,
  *             webhook_secret: ?string,
+ *             alert_recipients: ?string,
  *         },
  *     },
  * }
@@ -24,6 +25,8 @@ return [
             'url' => env('KONCILE_AI_API_URL', 'https://api.koncile.ai'),
             'key' => env('KONCILE_AI_API_KEY'),
             'webhook_secret' => env('KONCILE_AI_WEBHOOK_SECRET'),
+            // Comma-separated addresses that get the stuck-extractions alert from document-extraction:backfill.
+            'alert_recipients' => env('KONCILE_ALERT_RECIPIENTS'),
         ],
     ],
 ];
